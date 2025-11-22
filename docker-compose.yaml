@@ -7,21 +7,67 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf
       - ./nginx/templates:/etc/nginx/templates
-    # restart: unless-stopped
     environment:
       - WHOAMI_DOMAIN=${WHOAMI_DOMAIN}
+      - KOEL_DOMAIN=${KOEL_DOMAIN}
       - NGINX_ENV=local
     networks:
-      - webnet
+      - main_net
     depends_on:
       - whoami
+      - koel
 
   whoami:
     image: containous/whoami
     container_name: whoami
     networks:
-      - webnet
+      - main_net
+
+  koel:
+    image: phanan/koel:8.0.0
+    container_name: koel
+    volumes:
+      - koel_music:/music
+      - koel_imgstore:/var/www/html/public/img/storage
+      - koel_search_index:/var/www/html/storage/search-indexes
+    environment:
+      - DB_CONNECTION=pgsql
+      - DB_HOST=koel_db
+      - DB_PORT=5432
+      - DB_USERNAME=${KOEL_DB_USER}
+      - DB_PASSWORD=${KOEL_DB_PASSWORD}
+      - DB_DATABASE=${KOEL_DB_NAME}
+    networks:
+      - main_net
+      - koel_db_net
+    depends_on:
+      - koel_db
+
+  koel_db:
+    image: postgres:13
+    container_name: koel_db
+    volumes:
+      - koel_db:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${KOEL_DB_NAME}
+      - POSTGRES_USER=${KOEL_DB_USER}
+      - POSTGRES_PASSWORD=${KOEL_DB_PASSWORD}
+      - POSTGRES_PORT=5432
+    networks:
+      - koel_db_net
 
 networks:
-  webnet:
+  main_net:
     driver: bridge
+  koel_db_net:
+    driver: bridge
+
+volumes:
+  koel_db:
+    driver: local
+  koel_music:
+    driver: local
+  koel_imgstore:
+    driver: local
+  koel_search_index:
+    driver: local
